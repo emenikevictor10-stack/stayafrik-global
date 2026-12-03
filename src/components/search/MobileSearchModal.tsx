@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { rememberPlace } from "@/hooks/useLocationSearch";
@@ -8,8 +8,9 @@ import { cn } from "@/lib/utils";
 import { EMPTY_SEARCH, whenSummary, whoSummary } from "@/lib/search-state";
 import { useSearch, type Segment } from "./SearchProvider";
 import { WherePanel, useWhereResults, requestNearby, placePatch, autoPick, type WhereItem } from "./WherePanel";
-import { WhenPanel } from "./WhenPanel";
 import { WhoPanel } from "./WhoPanel";
+
+const WhenPanel = lazy(() => import("./WhenPanel").then((module) => ({ default: module.WhenPanel })));
 
 /** Phone resting pill. */
 export const MobileSearchPill = ({ onOpen }: { onOpen: () => void }) => {
@@ -93,7 +94,9 @@ export const MobileSearchModal = ({ open, onOpenChange }: { open: boolean; onOpe
             </>
           ))}
           {card("when", "When's your trip?", "When", whenSummary(draft) || "Add dates", (
-            <WhenPanel layout="list" value={draft} onChange={patch} hints={hints} />
+            <Suspense fallback={<div className="min-h-[240px]" aria-label="Loading date search" />}>
+              <WhenPanel layout="list" value={draft} onChange={patch} hints={hints} />
+            </Suspense>
           ))}
           {card("who", "Who's coming?", "Who", whoSummary(draft) || "Add guests", <WhoPanel value={draft} onChange={patch} />)}
         </div>

@@ -9,7 +9,6 @@ import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { MobileShell } from "@/components/shell/MobileShell";
 import Index from "./pages/Index";
 import Explore from "./pages/client/Explore";
-import PropertyDetail from "./pages/client/PropertyDetail";
 import { RequireAdmin } from "@/components/admin/RequireAdmin";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { PinGate } from "@/components/auth/PinGate";
@@ -19,6 +18,7 @@ import { syncWishlist } from "@/hooks/useWishlist";
 import { useAuth } from "@/contexts/AuthContext";
 
 const Auth = lazy(() => import("./pages/auth/Auth"));
+const PropertyDetail = lazy(() => import("./pages/client/PropertyDetail"));
 const Welcome = lazy(() => import("./pages/auth/Welcome"));
 const ResetPassword = lazy(() => import("./pages/auth/ResetPassword"));
 const OAuthConsent = lazy(() => import("./pages/auth/OAuthConsent"));

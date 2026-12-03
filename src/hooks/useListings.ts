@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Property, PropertyType } from "@/data/properties";
 import lekki from "@/assets/prop-lekki.jpg";
@@ -58,9 +59,20 @@ export type ListingRow = {
   listing_code?: string | null;
 };
 
+// Browse cards, map pins and client-side filters do not need every listings column.
+// Keeping this projection explicit avoids transferring private/admin-only and unused data.
+type BrowseListingRow = Pick<ListingRow,
+  | "state_id" | "city_id" | "neighbourhood_id" | "id" | "host_id" | "title"
+  | "description" | "type" | "price_per_night" | "location" | "city" | "state"
+  | "neighborhood" | "images" | "bedrooms" | "bathrooms" | "area" | "amenities" | "verified"
+  | "lat" | "lng" | "rating" | "reviews_count" | "created_at" | "listing_code"
+>;
+
+const BROWSE_LISTING_COLUMNS = "state_id,city_id,neighbourhood_id,id,host_id,title,description,type,price_per_night,location,city,state,neighborhood,images,bedrooms,bathrooms,area,amenities,verified,lat,lng,rating,reviews_count,created_at,listing_code";
+
 type HostInfo = { full_name?: string | null; avatar_url?: string | null; whatsapp?: string | null };
 
-export const rowToProperty = (r: ListingRow, host?: HostInfo): Property => {
+export const rowToProperty = (r: BrowseListingRow, host?: HostInfo): Property => {
   const mappedAll = (r.images || []).map((i) => seedImageMap[i] || i);
   const images = mappedAll.length ? mappedAll : [placeholderImg];
   const image = images[0];
@@ -139,9 +151,25 @@ const fetchHosts = async (ids: string[]): Promise<Map<string, HostInfo>> => {
 
 
 export const useListings = () => {
-  const [local, setLocal] = useState<Property[]>([]);
+  const listingsQuery = useQuery({
+    queryKey: ["public-listings", "browse"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("listings")
+        .select(BROWSE_LISTING_COLUMNS)
+        .eq("verified", true)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data || []) as BrowseListingRow[];
+    },
+    staleTime: 60_000,
+  });
+  const rows = listingsQuery.data || [];
+  // Browse cards do not render host profiles, so don't make a second request before listing them.
+  // The property detail page fetches its own host information when a guest opens a stay.
+  const local = useMemo(() => rows.map((row) => rowToProperty(row)), [rows]);
   const [partner, setPartner] = useState<Property[]>([]);
-  const [loading, setLoading] = useState(true);
+  const loading = listingsQuery.isPending;
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const pageRef = useRef(1);
@@ -149,33 +177,6 @@ export const useListings = () => {
   const qRef = useRef<string | null>(null);
   const locRef = useRef<string | undefined>(undefined);
   const [searching, setSearching] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      // Only show admin-approved listings to guests
-      const { data, error } = await supabase
-        .from("listings")
-        .select("*")
-        .eq("verified", true)
-        .order("created_at", { ascending: false });
-      if (!active) return;
-      if (!error && data) {
-        const rows = data as ListingRow[];
-        const hosts = await fetchHosts(rows.map((r) => r.host_id));
-        if (!active) return;
-        setLocal(rows.map((r) => rowToProperty(r, hosts.get(r.host_id))));
-      } else if (error) {
-        console.error("[stayglobal] listings unavailable", error);
-      }
-      // Partner stays are intentionally NOT loaded here — they cost partner API
-      // calls, so they only load when the guest searches (see searchPartner).
-      if (active) setLoading(false);
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   /** Fetch the next page of partner search results and append it (infinite scroll).
    *  Only active while a search query is set — the homepage never pages partner stays. */

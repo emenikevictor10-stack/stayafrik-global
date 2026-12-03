@@ -9,9 +9,8 @@ import { FiltersSheet } from "@/components/search/FiltersSheet";
 import { Skeleton, EmptyState, Button } from "@/ui/kit";
 import { supabase } from "@/integrations/supabase/client";
 import { PAGE_SIZE, applyFilters, sortStays, parseFilters, writeFilters, activeFilterCount, nearestFreeStart, addDays, emptyFilters, type Filters } from "@/lib/results";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { StayPinMap } from "@/components/map/StayPinMap";
 import { useSettings } from "@/hooks/useSettings";
 import { useListings } from "@/hooks/useListings";
 import { Seo } from "@/components/seo/Seo";
@@ -23,6 +22,8 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { parseSearch, serializeSearch, guestCount, nightsOf, fitsGuests, summarize, type SearchState } from "@/lib/search-state";
 import { useSearchAvailability } from "@/hooks/useSearchAvailability";
 import { searchProperties, buildLocationIndex, rescueCities } from "@/lib/location-search";
+
+const StayPinMap = lazy(() => import("@/components/map/StayPinMap").then((module) => ({ default: module.StayPinMap })));
 
 // Haversine in km
 const distKm = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
@@ -270,11 +271,13 @@ const Explore = () => {
         {view === "map" && features.map ? (
           <div className="mt-5 relative lg:grid lg:grid-cols-[1fr_minmax(420px,45%)] lg:gap-5 max-w-[1360px] mx-auto">
             <div className="hidden lg:grid grid-cols-2 gap-x-4 gap-y-6 content-start order-1">
-              {listForMap.map((p, i) => <div key={p.id} onMouseEnter={() => setHoverId(p.id)} onMouseLeave={() => setHoverId(null)}><PropertyCard p={p} nights={nights} priority={i < 4} /></div>)}
+              {listForMap.map((p, i) => <div key={p.id} onMouseEnter={() => setHoverId(p.id)} onMouseLeave={() => setHoverId(null)}><PropertyCard p={p} nights={nights} priority={i === 0} /></div>)}
               {(moreLocal || hasMore) && <div className="col-span-2 text-center"><Button variant="secondary" onClick={showMore}>More stays</Button></div>}
             </div>
             <div className="lg:order-2 lg:sticky lg:top-24 lg:self-start relative">
-            <StayPinMap list={mapList} areas={areas} height={520} activeId={hoverId || selected?.id} onSelect={(p) => { setPicker(null); setSelected(p); }} onCluster={(items) => { setSelected(null); setPicker(items); }} />
+            <Suspense fallback={<div className="h-[520px] rounded-xl bg-muted animate-pulse" aria-label="Loading map" />}>
+              <StayPinMap list={mapList} areas={areas} height={520} activeId={hoverId || selected?.id} onSelect={(p) => { setPicker(null); setSelected(p); }} onCluster={(items) => { setSelected(null); setPicker(items); }} />
+            </Suspense>
             {unmapped.length > 0 && (
               <button type="button" onClick={() => setOnlyUnmapped((v) => !v)} className="mt-2 min-h-11 text-[13px] text-muted-foreground underline">
                 {onlyUnmapped ? "Show all stays in the list" : `${unmapped.length} ${unmapped.length === 1 ? "stay isn't" : "stays aren't"} on the map yet — show ${unmapped.length === 1 ? "it" : "them"}`}
@@ -326,7 +329,7 @@ const Explore = () => {
             )}
             </div>
             <div className="lg:hidden grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-6 mt-5">
-              {listForMap.map((p, i) => <PropertyCard key={p.id} p={p} nights={nights} priority={i < 4} />)}
+              {listForMap.map((p, i) => <PropertyCard key={p.id} p={p} nights={nights} priority={i === 0} />)}
             </div>
           </div>
         ) : (
@@ -335,7 +338,7 @@ const Explore = () => {
             {loading && Array.from({ length: 8 }).map((_, i) => (
               <div key={i}><Skeleton className="h-[240px] md:h-[204px] rounded-xl" /><Skeleton className="h-4 w-24 mt-3" /><Skeleton className="h-3 w-40 mt-2" /></div>
             ))}
-            {!loading && visible.map((p, i) => <PropertyCard key={p.id} p={p} nights={nights} priority={i < 4} />)}
+            {!loading && visible.map((p, i) => <PropertyCard key={p.id} p={p} nights={nights} priority={i === 0} />)}
           </div>
           {!loading && visible.length === 0 && (
             <EmptyState

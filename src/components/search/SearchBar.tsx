@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { rememberPlace } from "@/hooks/useLocationSearch";
 import { Search, X } from "lucide-react";
@@ -6,8 +6,9 @@ import { cn } from "@/lib/utils";
 import { whenSummary, whoSummary } from "@/lib/search-state";
 import { useSearch, type Segment } from "./SearchProvider";
 import { WherePanel, useWhereResults, requestNearby, placePatch, autoPick, type WhereItem } from "./WherePanel";
-import { WhenPanel } from "./WhenPanel";
 import { WhoPanel } from "./WhoPanel";
+
+const WhenPanel = lazy(() => import("./WhenPanel").then((module) => ({ default: module.WhenPanel })));
 
 /** Desktop/tablet expanding pill with dropdown panels. */
 export const SearchBar = ({ className, onClosed, panels = true }: { className?: string; onClosed?: () => void; panels?: boolean }) => {
@@ -147,7 +148,7 @@ export const SearchBar = ({ className, onClosed, panels = true }: { className?: 
               onPick={pickPlace} onNearby={onLocate ? () => requestNearby(onLocate, close) : undefined}
               onFlexible={() => { patch({ where: "", loc: undefined, locType: undefined }); setActive("when"); }} />
           )}
-          {active === "when" && <WhenPanel layout="pair" value={draft} onChange={patch} hints={hints} />}
+          {active === "when" && <Suspense fallback={<div className="min-h-[240px]" aria-label="Loading date search" />}><WhenPanel layout="pair" value={draft} onChange={patch} hints={hints} /></Suspense>}
           {active === "who" && <WhoPanel value={draft} onChange={patch} />}
         </div>
       )}

@@ -1,11 +1,11 @@
-import { useState, useRef, useEffect } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { lazy, Suspense, useState, useRef, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { X, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
+
+const MarkdownMessage = lazy(() => import("./MarkdownMessage").then((module) => ({ default: module.MarkdownMessage })));
 
 type Card = { id: string; title: string; area: string; price: number; image: string };
 type Msg = { role: "user" | "assistant"; content: string; cards?: Card[] };
@@ -115,7 +115,9 @@ export const AIAssistant = () => {
                   }`}
                 >
                   {m.role === "assistant" ? (
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+                    <Suspense fallback={<span className="whitespace-pre-wrap">{m.content}</span>}>
+                      <MarkdownMessage content={m.content} />
+                    </Suspense>
                   ) : (
                     m.content
                   )}

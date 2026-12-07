@@ -43,6 +43,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         full_name: fullName,
         avatar_url: avatarUrl,
         email: authUser.email ?? null,
+        phone: authUser.phone ?? null,
         is_host: role === "agent",
       },
       { onConflict: "user_id", ignoreDuplicates: false },

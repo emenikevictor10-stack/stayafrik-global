@@ -74,23 +74,18 @@ const BecomeHost = () => {
     }
     setBusy(true);
     try {
-      await supabase.from("user_roles").upsert(
-        { user_id: user.id, role: "agent" },
-        { onConflict: "user_id,role", ignoreDuplicates: true },
-      );
-      await supabase.from("profiles").update({ is_host: true }).eq("user_id", user.id);
-      await supabase.from("payment_methods").insert([{
-        user_id: user.id,
-        brand: bankLabel,
-        bank_code: bankCode,
-        account_number: accountNumber,
-        last4: accountNumber.slice(-4),
-        holder_name: accountName,
-        is_default: true,
-      }]);
+      const { data, error } = await supabase.functions.invoke("verify-bank-account", {
+        body: {
+          complete_host_onboarding: true,
+          account_number: accountNumber,
+          bank_code: bankCode,
+        },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       setRole("agent");
       await refreshProfile();
-      toast.success("You're a host! Add your first listing.");
+      toast.success("Your verified payout account is saved. Add your first listing for review.");
       navigate("/listings", { replace: true });
     } catch (e: any) {
       toast.error(e.message || "Could not save payout details");
@@ -114,7 +109,7 @@ const BecomeHost = () => {
       </div>
       <h1 className="text-2xl font-extrabold mb-2">Become a host</h1>
       <p className="text-sm text-muted-foreground mb-6">
-        Add a Nigerian bank account for your escrow payouts. That's it — you can start listing right after.
+        Verify a Nigerian bank account for payouts. Your first listing will be reviewed before guests can book it.
       </p>
 
       <div className="space-y-3">

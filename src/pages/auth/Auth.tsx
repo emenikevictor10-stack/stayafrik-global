@@ -11,7 +11,7 @@ import { GoogleIcon } from "@/lib/google-icon";
 import { Seo } from "@/components/seo/Seo";
 import { hasPin } from "@/lib/pin";
 
-const ROLE_KEY = "stay:signup-role";
+const ROLE_KEY = "stay:pending-host-onboarding";
 type Method = "email" | "phone";
 
 const Auth = () => {
@@ -38,8 +38,6 @@ const Auth = () => {
   const [resetSent, setResetSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { try { window.localStorage.setItem(ROLE_KEY, chosenRole); } catch {} }, [chosenRole]);
-
   useEffect(() => {
     const routeByRole = async () => {
       if (!session?.user) return;
@@ -48,16 +46,13 @@ const Auth = () => {
       const created = session.user.created_at ? new Date(session.user.created_at).getTime() : 0;
       const isFresh = Date.now() - created < 5 * 60 * 1000;
       const pending = (localStorage.getItem(ROLE_KEY) as Role | null) || null;
-      if (isFresh && pending === "agent") {
-        await supabase.from("user_roles").upsert({ user_id: uid, role: "agent" }, { onConflict: "user_id,role", ignoreDuplicates: true });
-        await supabase.from("profiles").update({ is_host: true }).eq("user_id", uid);
-      }
       try { localStorage.removeItem(ROLE_KEY); } catch {}
       const { data } = await supabase.from("user_roles").select("role").eq("user_id", uid).order("role", { ascending: false }).limit(1).maybeSingle();
       const r = (data?.role as Role) || pending || "client";
       setRole(r);
       if (isFresh) setIsNewUser(true);
       if (fromPath) return navigate(fromPath, { replace: true });
+      if (pending === "agent" && r !== "agent") return navigate("/become-host", { replace: true });
       if (isFresh) return navigate(r === "agent" ? "/become-host" : "/welcome", { replace: true });
       navigate(r === "agent" ? "/listings" : "/explore", { replace: true });
     };
@@ -65,7 +60,11 @@ const Auth = () => {
   }, [session, navigate, setRole, fromPath, setIsNewUser]);
 
   const google = async () => {
-    const redirectUri = safeNext ? `${window.location.origin}${safeNext}` : window.location.origin;
+    const redirectUri = safeNext
+      ? `${window.location.origin}${safeNext}`
+      : chosenRole === "agent"
+        ? `${window.location.origin}/auth?next=%2Fbecome-host`
+        : window.location.origin;
     const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: redirectUri });
     if (result.error) toast.error("Google sign-in failed");
   };
@@ -74,14 +73,19 @@ const Auth = () => {
     e.preventDefault(); setBusy(true);
     try {
       if (isSignUp) {
+        try { window.localStorage.setItem(ROLE_KEY, chosenRole); } catch {}
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(), password,
-          options: { emailRedirectTo: `${window.location.origin}/auth`, data: { full_name: name.trim(), role: chosenRole } },
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth${chosenRole === "agent" ? "?next=%2Fbecome-host" : ""}`,
+            data: { full_name: name.trim() },
+          },
         });
         if (error) throw error;
         if (!data.session) toast.success("Check your email to confirm your account, then sign in.");
         else toast.success("Account created");
       } else {
+        try { window.localStorage.removeItem(ROLE_KEY); } catch {}
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
       }
@@ -103,7 +107,12 @@ const Auth = () => {
     const normalized = phone.trim().replace(/[\s()-]/g, "");
     if (!/^\+[1-9]\d{7,14}$/.test(normalized)) return toast.error("Enter your phone in international format, for example +2348012345678.");
     setBusy(true);
-    const { error } = await supabase.auth.signInWithOtp({ phone: normalized, options: { shouldCreateUser: isSignUp, data: { full_name: name.trim(), role: chosenRole } } });
+    if (isSignUp) {
+      try { window.localStorage.setItem(ROLE_KEY, chosenRole); } catch {}
+    } else {
+      try { window.localStorage.removeItem(ROLE_KEY); } catch {}
+    }
+    const { error } = await supabase.auth.signInWithOtp({ phone: normalized, options: { shouldCreateUser: isSignUp, data: { full_name: name.trim() } } });
     setBusy(false);
     if (error) return toast.error(error.message);
     setPhone(normalized); setAwaitingCode(true); toast.success("Verification code sent by SMS");

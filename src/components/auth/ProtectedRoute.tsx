@@ -15,7 +15,7 @@ export const ProtectedRoute = () => {
   useEffect(() => {
     const run = async () => {
       if (!user) { setChecking(false); return; }
-      if (!user.email_confirmed_at && !user.confirmed_at) {
+      if (!user.email_confirmed_at && !user.phone_confirmed_at && !user.confirmed_at) {
         setNeedsVerify(true);
         setChecking(false);
         return;

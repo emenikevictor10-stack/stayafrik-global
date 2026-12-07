@@ -16,6 +16,10 @@ Deno.serve(async (req) => {
     if (authErr || !claims?.claims) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
+    const { data: authData, error: userErr } = await supabase.auth.getUser(token);
+    if (userErr || !authData.user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     const body = await req.json().catch(() => ({}));
     const account_number = String(body.account_number || "").trim();
@@ -50,6 +54,54 @@ Deno.serve(async (req) => {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+
+    if (body.complete_host_onboarding === true) {
+      const verifiedName = String(j.data?.account_name || "").trim();
+      const verifiedNumber = String(j.data?.account_number || account_number).trim();
+      if (!verifiedName || !/^\d{10}$/.test(verifiedNumber)) {
+        return new Response(JSON.stringify({ error: "The bank could not confirm the account details" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!authData.user.email_confirmed_at && !authData.user.phone_confirmed_at) {
+        return new Response(JSON.stringify({ error: "Confirm your email or phone before registering as a host" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      let canonicalBankName = "";
+      if (body.complete_host_onboarding === true) {
+        const banksResponse = await fetch("https://api.paystack.co/bank?country=nigeria", {
+          headers: { Authorization: `Bearer ${key}` },
+        });
+        const banksData = await banksResponse.json();
+        const selectedBank = banksData?.data?.find((bank: { code?: string; name?: string }) => String(bank.code) === bank_code);
+        if (!banksResponse.ok || !selectedBank?.name) {
+          return new Response(JSON.stringify({ error: "Choose a supported Nigerian bank" }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        canonicalBankName = String(selectedBank.name);
+      }
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) {
+        return new Response(JSON.stringify({ error: "Host onboarding is not configured" }), {
+          status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const serviceClient = createClient(Deno.env.get("SUPABASE_URL")!, serviceRoleKey);
+      const { error: onboardingError } = await serviceClient.rpc("complete_host_onboarding", {
+        _user_id: authData.user.id,
+        _bank_name: canonicalBankName,
+        _bank_code: bank_code,
+        _account_number: verifiedNumber,
+        _account_name: verifiedName,
+      });
+      if (onboardingError) throw new Error(onboardingError.message);
+      return new Response(JSON.stringify({ host_onboarding_complete: true, account_name: verifiedName, account_number: verifiedNumber }), {
+        status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     return new Response(JSON.stringify({ account_name: j.data?.account_name, account_number: j.data?.account_number }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

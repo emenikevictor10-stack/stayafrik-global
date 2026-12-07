@@ -35,8 +35,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const ensureProfile = async (authUser: User) => {
     const fullName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.email?.split("@")[0] || "";
     const avatarUrl = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || null;
-    const role = authUser.user_metadata?.role === "agent" ? "agent" : "client";
-
     await supabase.from("profiles").upsert(
       {
         user_id: authUser.id,
@@ -44,14 +42,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         avatar_url: avatarUrl,
         email: authUser.email ?? null,
         phone: authUser.phone ?? null,
-        is_host: role === "agent",
+        is_host: false,
       },
-      { onConflict: "user_id", ignoreDuplicates: false },
-    );
-
-    await supabase.from("user_roles").upsert(
-      { user_id: authUser.id, role },
-      { onConflict: "user_id,role", ignoreDuplicates: true },
+      { onConflict: "user_id", ignoreDuplicates: true },
     );
   };
 

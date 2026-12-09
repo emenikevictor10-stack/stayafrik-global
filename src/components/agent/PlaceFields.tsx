@@ -29,14 +29,15 @@ export const PlaceFields = ({
       <div>
         <span className={lbl}>City / area</span>
         <LocationCombobox
-          all={all} byId={byId} value={city} types={["city"]} parentId={stateLoc ? stateLoc.id : undefined}
+          all={all} byId={byId} value={city} types={["city"]} parentId={stateLoc ? stateLoc.id : undefined} allowFreeText
           placeholder="Search e.g. Lekki, Ikeja, Abuja"
-          onPick={(l) => {
-            if (!l) return;
+          onPick={(l, text) => {
+            if (!l) { onChange({ city: text, neighborhood: "" }); return; }
             const ch = chainOf(l.id, byId);
             onChange({ city: l.name, state: ch.state?.name || state, neighborhood: "" });
           }}
         />
+        <p className="mt-1 text-[11px] text-muted-foreground">Choose a suggestion or type the city. Unlisted places are reviewed by our team.</p>
       </div>
       <div>
         <span className={lbl}>Neighbourhood <span className="normal-case font-normal">(optional)</span></span>
@@ -54,9 +55,9 @@ export const PlaceFields = ({
   );
 };
 
-/** True when city is one of the listed places (the form requires state + a listed city). */
+/** A state must be selected; a typed city is allowed and can be matched or reviewed after submission. */
 export const usePlaceIsValid = (state: string, city: string) => {
   const { all } = useLocations();
   const st = all.find((l) => l.type === "state" && l.name === state);
-  return !!st && all.some((l) => l.type === "city" && l.name === city && l.parent_id === st.id);
+  return !!st && city.trim().length > 0;
 };

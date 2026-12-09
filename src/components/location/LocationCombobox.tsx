@@ -27,7 +27,11 @@ export const LocationCombobox = ({
         role="combobox" aria-expanded={open} aria-autocomplete="list"
         value={text} disabled={disabled} placeholder={placeholder}
         onFocus={() => { setOpen(true); setQ(""); setCursor(0); }}
-        onChange={(e) => { setQ(e.target.value); setOpen(true); setCursor(0); }}
+        onChange={(e) => {
+          const next = e.target.value;
+          setQ(next); setOpen(true); setCursor(0);
+          if (allowFreeText) onPick(null, next);
+        }}
         onBlur={() => {
           blurT.current = window.setTimeout(() => {
             setOpen(false);

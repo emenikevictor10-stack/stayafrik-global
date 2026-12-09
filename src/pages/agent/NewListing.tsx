@@ -64,7 +64,7 @@ const NewListing = () => {
     if (s === 1) {
       if (!stateName) return "Choose the state";
       if (!city.trim()) return "Add the city";
-      if (!placeOk) return "Pick the city from the list";
+      if (!placeOk) return "Choose a valid state and add the city";
       if (!address.trim()) return "Add the full address";
       if (!pinned) return "Place your stay on the map: tap \"Find on map\" or tap the map";
       return null;

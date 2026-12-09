@@ -1,4 +1,4 @@
-import { raypropConfirmPayment, raypropReservation, unwrapRayProp } from "./rayprop.ts";
+import { raypropConfirmPayment, raypropReservation, unwrapRayProp, RayPropError } from "./rayprop.ts";
 
 type Guest = { name: string; email: string; phone: string };
 
@@ -37,7 +37,7 @@ export const fulfilRayProp = async (input: {
     await raypropConfirmPayment(reservationId, `stay_${input.reference}`);
     return { status: "confirmed", rayprop_reservation_id: reservationId, attention_reason: null as string | null };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = e instanceof RayPropError ? e.internalMessage : e instanceof Error ? e.message : String(e);
     console.error("[rayprop-fulfil] failed", msg);
     return { status: "needs_attention", rayprop_reservation_id: reservationId || null, attention_reason: msg.slice(0, 500) };
   }

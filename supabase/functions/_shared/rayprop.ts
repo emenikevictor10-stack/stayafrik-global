@@ -1,9 +1,10 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { isPauseError, isPaused, PAUSE_MINUTES } from "./rayprop-core.ts";
+import { customerError } from "./customer-errors.ts";
 const RAYPROP_BASE_URL = "https://api.rayprop.io/functions/v1/complete-api";
 
 export class RayPropError extends Error {
-  constructor(message: string, public status = 502, public code = "") { super(message); }
+  constructor(message: string, public status = 502, public code = "", public internalMessage = message) { super(message); }
 }
 
 type RayPropRequest = { path: string; method?: "GET" | "POST"; body?: Record<string, unknown> };
@@ -12,7 +13,7 @@ const friendly = (status: number, code: string, message: string) => {
   if (status === 409) return "Those dates were just taken. Please pick different dates.";
   if (status === 429) return "Partner stays are busy right now. Please try again in a minute.";
   if (code === "INSUFFICIENT_BALANCE") return "Partner booking could not be confirmed. Our team has been alerted.";
-  return message || "RayProp could not complete that request";
+  return customerError(message || "The stay provider could not complete that request", code);
 };
 
 const syncDb = () => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -59,7 +60,7 @@ export const raypropFetch = async ({ path, method = "GET", body }: RayPropReques
     const message = String(payload?.error?.message || payload?.message || "");
     if (isPauseError(response.status, code)) await setPause(code);
     console.error(`[rayprop] ${method} ${path.split("?")[0]} failed status=${response.status} code=${code} msg=${message}`);
-    throw new RayPropError(friendly(response.status, code, message), response.status === 409 ? 409 : 502, code);
+    throw new RayPropError(friendly(response.status, code, message), response.status === 409 ? 409 : 502, code, message);
   }
   return payload;
 };

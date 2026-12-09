@@ -87,7 +87,7 @@ export const notifyPartnerBooking = async (admin: any, b: any, userId: string) =
       _body: `We received your payment for <strong>${esc(title)}</strong> (${dates}). Our team is finalising the booking with the property and will update you shortly. Reference: ${b.payment_reference}.`, _link: "/bookings" });
     const { data: admins } = await admin.from("user_roles").select("user_id").eq("role", "admin");
     for (const a of admins || []) {
-      await admin.from("notifications").insert({ user_id: a.user_id, type: "admin", title: "Partner booking needs attention", body: `${title}: ${b.attention_reason || "unknown error"}`, link: "/admin/partner-bookings" });
+      await admin.from("notifications").insert({ user_id: a.user_id, type: "staff", title: "Partner booking needs attention", body: `${title}: ${b.attention_reason || "unknown error"}`, link: "/admin/partner-bookings" });
       await admin.rpc("send_alert_email", { _user_id: a.user_id, _subject: "Partner booking needs attention", _heading: "A paid partner booking needs attention",
         _body: `<strong>${esc(title)}</strong> (${dates}), ref ${b.payment_reference}.<br/>Reason: ${String(b.attention_reason || "unknown").replace(/</g, "&lt;")}`, _link: "/admin/partner-bookings" });
     }

@@ -352,7 +352,7 @@ Deno.serve(async (req) => {
     return json(400, { error: "Unsupported action" });
   } catch (error) {
     console.error("[rayprop-api] error", error);
-    if (error instanceof RayPropError) return json(error.status, { error: error.message, code: error.code });
+    if (error instanceof RayPropError) return json(error.status, { error: error.message });
     return json(502, { error: "Partner stays are temporarily unavailable" });
   }
 });

@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useLocation } from "react-router-dom";
+import { notificationVisible, type NotificationScope } from "@/lib/notification-scope";
 
 export type Notification = {
   id: string;
@@ -15,22 +17,28 @@ export type Notification = {
 
 export const useNotifications = () => {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  const scope: NotificationScope = /^\/admin(?:\/|$)/.test(pathname) ? "staff" : "guest";
   const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
     if (!user) { setItems([]); setLoading(false); return; }
-    const { data } = await supabase
+    let query = supabase
       .from("notifications")
       .select("*")
-      .eq("user_id", user.id)
+      .eq("user_id", user.id);
+    query = scope === "staff" ? query.eq("type", "staff") : query.neq("type", "staff");
+    const { data } = await query
       .order("created_at", { ascending: false })
       .limit(100);
-    setItems((data as Notification[]) || []);
+    setItems(((data as Notification[]) || []).filter(n => notificationVisible(n, scope)));
     setLoading(false);
-  }, [user]);
+  }, [user, scope]);
 
   useEffect(() => {
+    setItems([]);
+    setLoading(true);
     refresh();
     if (!user) return;
     const ch = supabase
@@ -48,7 +56,9 @@ export const useNotifications = () => {
 
   const markAllRead = async () => {
     if (!user) return;
-    await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).is("read_at", null);
+    const ids = items.filter(n => !n.read_at).map(n => n.id);
+    if (!ids.length) return;
+    await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", user.id).in("id", ids).is("read_at", null);
     refresh();
   };
 

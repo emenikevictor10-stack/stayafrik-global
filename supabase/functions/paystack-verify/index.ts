@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { fulfilPartnerBooking } from "../_shared/partner-fulfil-booking.ts";
+import { customerBooking, customerError } from "../_shared/customer-errors.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -57,9 +58,9 @@ Deno.serve(async (req) => {
     if (meta.source === "rayprop") {
       try {
         const booking = await fulfilPartnerBooking(admin, tx);
-        return json(200, { booking, already: false });
+        return json(200, { booking: customerBooking(booking), already: false });
       } catch (e) {
-        return json(400, { error: (e as Error).message });
+        return json(400, { error: customerError((e as Error).message) });
       }
     }
 
@@ -70,6 +71,6 @@ Deno.serve(async (req) => {
     if (berr) return json(500, { error: berr.message });
     return json(200, { booking, already: false });
   } catch (e) {
-    return json(500, { error: (e as Error).message });
+    return json(500, { error: customerError((e as Error).message) });
   }
 });

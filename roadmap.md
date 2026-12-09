@@ -1,5 +1,10 @@
 # Roadmap — Launch readiness (PRD approved 2026-10-15)
 
+## Current request: admin-only wallet alerts
+- [x] Classify/backfill staff notifications and restrict access to admins (215 existing wallet alerts classified).
+- [x] Separate customer/admin bells, unread counts, mark-read actions and push notifications.
+- [x] Keep funding errors out of customer responses; 16 focused tests passed; signed-in admin bell shows wallet alerts and customer bell hides them, with no runtime errors.
+
 - [ ] Phase 0: test local + RayProp sandbox bookings end to end, register webhook, confirm background jobs, RayShortlet manual compare
 - [x] Local cancellation + Paystack refunds (guest side)
 - [ ] Phase 1 rest: admin refunds, platform settings (fee/markup/policy), reconciliation, dispute hold

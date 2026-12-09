@@ -16,6 +16,8 @@ export default defineTool({
     let q = supabaseForUser(ctx)
       .from("notifications")
       .select("*")
+      .neq("type", "staff")
+      .neq("type", "admin")
       .order("created_at", { ascending: false })
       .limit(args.limit ?? 20);
     if (args.unread_only) q = q.is("read_at", null);

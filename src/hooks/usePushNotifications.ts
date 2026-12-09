@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { notificationVisible } from "@/lib/notification-scope";
 
 /**
  * Browser/PWA notifications. When a new row hits `notifications` for the
@@ -43,6 +44,9 @@ export const usePushNotifications = () => {
         { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${user.id}` },
         (payload: any) => {
           const n = payload.new;
+          // PushBridge is outside the router; check the active view at delivery time.
+          const scope = /^\/admin(?:\/|$)/.test(window.location.pathname) ? "staff" : "guest";
+          if (!notificationVisible(n, scope)) return;
           show(n.title, n.body, n.link);
         },
       )

@@ -123,7 +123,7 @@ var my_notifications_default = defineTool5({
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async (args, ctx) => {
     if (!ctx.isAuthenticated()) return { content: [{ type: "text", text: "Not authenticated" }], isError: true };
-    let q = supabaseForUser(ctx).from("notifications").select("*").order("created_at", { ascending: false }).limit(args.limit ?? 20);
+    let q = supabaseForUser(ctx).from("notifications").select("*").neq("type", "staff").neq("type", "admin").order("created_at", { ascending: false }).limit(args.limit ?? 20);
     if (args.unread_only) q = q.is("read_at", null);
     const { data, error } = await q;
     if (error) return { content: [{ type: "text", text: error.message }], isError: true };

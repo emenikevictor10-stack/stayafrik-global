@@ -7,6 +7,7 @@ import { useAdminCounts } from "@/hooks/useAdminCounts";
 import { navFor, adminTitleFor, type AdminCountKey } from "./adminNav";
 import { useStaffRoles, RequireSection } from "./RequireAdmin";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { NotificationsBell } from "@/components/shell/NotificationsBell";
 
 const RAIL_KEY = "sg-admin-rail";
 
@@ -91,9 +92,11 @@ export const AdminLayout = () => {
           </SheetContent>
         </Sheet>
         <h1 className="text-base font-semibold truncate">{adminTitleFor(pathname)}</h1>
+        <div className="ml-auto"><NotificationsBell /></div>
       </header>
 
       <main className="flex-1 min-w-0 pt-[52px] md:pt-0">
+        <div className="hidden md:flex justify-end px-8 pt-3"><NotificationsBell /></div>
         <div className="max-w-[1240px] mx-auto px-5 md:px-8 py-6 md:py-8">
           <RequireSection><Outlet /></RequireSection>
         </div>

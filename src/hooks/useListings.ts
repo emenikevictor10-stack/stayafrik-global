@@ -68,7 +68,7 @@ type BrowseListingRow = Pick<ListingRow,
   | "lat" | "lng" | "rating" | "reviews_count" | "created_at" | "listing_code"
 >;
 
-const BROWSE_LISTING_COLUMNS = "state_id,city_id,neighbourhood_id,id,host_id,title,description,type,price_per_night,location,city,state,neighborhood,images,bedrooms,bathrooms,area,amenities,verified,lat,lng,rating,reviews_count,created_at,listing_code";
+const BROWSE_LISTING_COLUMNS = "state_id,city_id,neighbourhood_id,id,host_id,title,description,type,price_per_night,location,city,state,neighborhood,images,bedrooms,bathrooms,area,amenities,verified,lat,lng,rating,reviews_count,created_at";
 
 type HostInfo = { full_name?: string | null; avatar_url?: string | null; whatsapp?: string | null };
 

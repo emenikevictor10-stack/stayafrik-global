@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { lovable } from "@/integrations/lovable/index";
@@ -12,10 +12,56 @@ const GoogleG = () => (
 /** Team-only sign-in for /admin. `noAccessEmail` shows the "not on the team" state. */
 export const AdminSignIn = ({ path, noAccessEmail }: { path: string; noAccessEmail?: string | null }) => {
   const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState(noAccessEmail ?? "");
+  const [password, setPassword] = useState("");
+  const [resetSent, setResetSent] = useState(false);
+
+  const returnPath = path === "/admin" || path.startsWith("/admin/") ? path : "/admin";
+
+  useEffect(() => {
+    if (noAccessEmail) setEmail(noAccessEmail);
+  }, [noAccessEmail]);
+
+  const signInWithEmail = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      sessionStorage.setItem("sg-admin-return", returnPath);
+      // A signed-in non-team account must be cleared before switching to the invited account.
+      if (noAccessEmail) await supabase.auth.signOut();
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw error;
+    } catch {
+      sessionStorage.removeItem("sg-admin-return");
+      toast.error("Email or password didn't match. Check your details and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendPasswordReset = async () => {
+    if (!email.trim()) {
+      toast.error("Enter your team email address first.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const resetUrl = new URL("/reset-password", window.location.origin);
+      resetUrl.searchParams.set("next", returnPath);
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: resetUrl.toString() });
+      if (error) throw error;
+      setResetSent(true);
+      toast.success("If that team account exists, a password reset link is on its way.");
+    } catch {
+      toast.error("We couldn't send a reset email. Check the address and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const google = async () => {
     setBusy(true);
-    sessionStorage.setItem("sg-admin-return", path);
+    sessionStorage.setItem("sg-admin-return", returnPath);
     if (noAccessEmail) await supabase.auth.signOut();
     const r = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
@@ -33,8 +79,31 @@ export const AdminSignIn = ({ path, noAccessEmail }: { path: string; noAccessEma
           <h1 className="text-xl font-semibold">Team sign-in</h1>
           {noAccessEmail
             ? <p className="text-sm text-muted-foreground">This account doesn't have team access. Ask an admin to invite <span className="font-semibold text-foreground break-all">{noAccessEmail}</span>.</p>
-            : <p className="text-sm text-muted-foreground">For the Stay team only. Use the Google account you were invited with.</p>}
+            : <p className="text-sm text-muted-foreground">For the Stay team only. Use the email address you were invited with.</p>}
         </div>
+        <form onSubmit={signInWithEmail} className="space-y-3 text-left">
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-muted-foreground">Team email</span>
+            <input type="email" value={email} onChange={(event) => { setEmail(event.target.value); setResetSent(false); }}
+              autoComplete="username" required disabled={busy}
+              className="w-full min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-semibold text-muted-foreground">Password</span>
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password" required disabled={busy}
+              className="w-full min-h-11 rounded-lg border border-border bg-background px-3 text-sm text-foreground" />
+          </label>
+          <button type="submit" disabled={busy}
+            className="w-full min-h-11 rounded-lg bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
+            {busy ? "Please wait…" : "Sign in with email"}
+          </button>
+          <button type="button" onClick={sendPasswordReset} disabled={busy || resetSent}
+            className="w-full text-sm font-semibold text-primary underline disabled:opacity-60">
+            {resetSent ? "Reset email requested" : "Forgot password?"}
+          </button>
+        </form>
+        <div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
         {/* Google brand button: fixed brand colours per Google's guidelines */}
         <button type="button" onClick={google} disabled={busy}
           style={{ background: "#FFFFFF", color: "#1F1F1F", border: "1px solid #747775" }}

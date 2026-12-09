@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Logo } from "@/ui/kit";
@@ -7,6 +7,7 @@ import { ChevronLeft, KeyRound } from "lucide-react";
 
 const ResetPassword = () => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
@@ -32,7 +33,9 @@ const ResetPassword = () => {
     setLoading(false);
     if (error) return toast.error(error.message);
     toast.success("Password updated. You're signed in.");
-    navigate("/", { replace: true });
+    const requestedNext = params.get("next");
+    const adminNext = requestedNext === "/admin" || requestedNext?.startsWith("/admin/") ? requestedNext : null;
+    navigate(adminNext ?? "/", { replace: true });
   };
 
   return (
